@@ -1,0 +1,257 @@
+{% if request.page_type == 'product' and product.available %}
+<div id="feather-sticky-cart-bar" class="feather-sticky-bar" style="
+  --bar-bg: {{ block.settings.bg_color }};
+  --bar-text: {{ block.settings.text_color }};
+  --btn-bg: {{ block.settings.btn_color }};
+  --btn-text: {{ block.settings.btn_text_color }};
+">
+  <div class="feather-sticky-inner">
+    <div class="feather-sticky-product">
+      {% if block.settings.show_image and product.featured_image %}
+        <img
+          src="{{ product.featured_image | image_url: width: 96 }}"
+          alt="{{ product.title | escape }}"
+          width="48"
+          height="48"
+          loading="lazy"
+        >
+      {% endif %}
+      <div class="feather-sticky-meta">
+        <div class="feather-sticky-title">{{ product.title }}</div>
+        {% if block.settings.show_price %}
+          <div class="feather-sticky-price" id="feather-sticky-price">
+            {{ product.selected_or_first_available_variant.price | money }}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="feather-sticky-actions">
+      {% unless product.has_only_default_variant %}
+        <select id="feather-sticky-variant" aria-label="Select option">
+          {% for variant in product.variants %}
+            <option
+              value="{{ variant.id }}"
+              data-price="{{ variant.price | money }}"
+              {% unless variant.available %}disabled{% endunless %}
+              {% if variant.id == product.selected_or_first_available_variant.id %}selected{% endif %}
+            >
+              {{ variant.title }} - {{ variant.price | money }}
+            </option>
+          {% endfor %}
+        </select>
+      {% endunless %}
+
+      <button type="button" id="feather-sticky-add-btn">
+        {{ block.settings.button_label }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .feather-sticky-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    {% if block.settings.position == 'top' %}top: 0; border-bottom: 1px solid rgba(0,0,0,0.08);{% else %}bottom: 0; border-top: 1px solid rgba(0,0,0,0.08);{% endif %}
+    background: var(--bar-bg);
+    color: var(--bar-text);
+    z-index: 9999;
+    padding: 10px 16px;
+    box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
+    transform: translateY({% if block.settings.position == 'top' %}-110%{% else %}110%{% endif %});
+    transition: transform 0.25s ease;
+  }
+  .feather-sticky-bar.is-visible {
+    transform: translateY(0);
+  }
+  .feather-sticky-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .feather-sticky-product {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .feather-sticky-product img {
+    border-radius: 6px;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+  .feather-sticky-title {
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .feather-sticky-price {
+    font-size: 13px;
+    opacity: 0.85;
+  }
+  .feather-sticky-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  #feather-sticky-variant {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(0,0,0,0.2);
+    font-size: 13px;
+    max-width: 160px;
+  }
+  #feather-sticky-add-btn {
+    background: var(--btn-bg);
+    color: var(--btn-text);
+    border: none;
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #feather-sticky-add-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  @media (max-width: 640px) {
+    .feather-sticky-meta { display: none; }
+    #feather-sticky-variant { max-width: 130px; }
+  }
+</style>
+
+<script>
+  (function() {
+    const bar = document.getElementById('feather-sticky-cart-bar');
+    if (!bar) return;
+
+    const variantSelect = document.getElementById('feather-sticky-variant');
+    const priceEl = document.getElementById('feather-sticky-price');
+    const addBtn = document.getElementById('feather-sticky-add-btn');
+    const defaultVariantId = {{ product.selected_or_first_available_variant.id }};
+    const defaultLabel = {{ block.settings.button_label | json }};
+
+    window.addEventListener('scroll', function() {
+      if (window.scrollY > 320) {
+        bar.classList.add('is-visible');
+      } else {
+        bar.classList.remove('is-visible');
+      }
+    }, { passive: true });
+
+    if (variantSelect && priceEl) {
+      variantSelect.addEventListener('change', function() {
+        const selected = variantSelect.options[variantSelect.selectedIndex];
+        if (selected && selected.dataset.price) {
+          priceEl.textContent = selected.dataset.price;
+        }
+      });
+    }
+
+    addBtn.addEventListener('click', async function() {
+      const variantId = variantSelect ? Number(variantSelect.value) : defaultVariantId;
+      addBtn.disabled = true;
+      addBtn.textContent = 'Adding...';
+
+      try {
+        const res = await fetch('/cart/add.js', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: [{ id: variantId, quantity: 1 }] })
+        });
+        if (!res.ok) throw new Error('Cart error');
+
+        {% if block.settings.redirect_to_cart %}
+          window.location.href = '/cart';
+        {% else %}
+          addBtn.textContent = 'Added!';
+          setTimeout(() => {
+            addBtn.disabled = false;
+            addBtn.textContent = defaultLabel;
+          }, 1500);
+        {% endif %}
+      } catch (e) {
+        addBtn.disabled = false;
+        addBtn.textContent = defaultLabel;
+      }
+    });
+  })();
+</script>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Sticky Add to Cart Bar",
+  "target": "body",
+  "settings": [
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button text",
+      "default": "Add to Cart"
+    },
+    {
+      "type": "select",
+      "id": "position",
+      "label": "Bar position",
+      "options": [
+        { "value": "bottom", "label": "Bottom" },
+        { "value": "top", "label": "Top" }
+      ],
+      "default": "bottom"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_image",
+      "label": "Show product thumbnail",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_price",
+      "label": "Show product price",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "redirect_to_cart",
+      "label": "Go to cart page after adding",
+      "default": false
+    },
+    {
+      "type": "color",
+      "id": "bg_color",
+      "label": "Background color",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Text color",
+      "default": "#111827"
+    },
+    {
+      "type": "color",
+      "id": "btn_color",
+      "label": "Button color",
+      "default": "#111827"
+    },
+    {
+      "type": "color",
+      "id": "btn_text_color",
+      "label": "Button text color",
+      "default": "#ffffff"
+    }
+  ]
+}
+{% endschema %}
