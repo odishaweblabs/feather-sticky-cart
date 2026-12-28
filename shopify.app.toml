@@ -1,7 +1,7 @@
 # Learn more about configuring your app at https://shopify.dev
 
 client_id = "17fcd4ca17ae08681e2c9d0884c99eb"
-application_url = "https://example.com"
+application_url = "https://feather-sticky-cart.onrender.com"
 embedded = true
 name = "feather-sticky-cart"
 
@@ -32,7 +32,7 @@ api_version = "2026-10"
   uri = "/webhooks"
 
 [auth]
-redirect_urls = [ "https://example.com" ]
+redirect_urls = [ "https://feather-sticky-cart.onrender.com/api/auth" ]
 
 [build]
 include_config_on_deploy = true
