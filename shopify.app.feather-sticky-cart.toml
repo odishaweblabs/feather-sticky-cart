@@ -36,3 +36,5 @@ redirect_urls = [ "https://feather-sticky-cart.onrender.com/api/auth" ]
 
 [build]
 automatically_update_urls_on_dev = true
+[network_access]
+allowed_sources = []
